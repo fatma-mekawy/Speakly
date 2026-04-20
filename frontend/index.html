@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice to Text</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3e;
+      --accent: #6c63ff;
+      --accent2: #a78bfa;
+      --red: #ef4444;
+      --green: #22c55e;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --radius: 14px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 60px;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    header h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    header p {
+      color: var(--muted);
+      margin-top: 8px;
+      font-size: 0.95rem;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      width: 100%;
+      max-width: 680px;
+      box-shadow: 0 8px 40px rgba(0, 0, 0, .4);
+    }
+
+    .card+.card {
+      margin-top: 24px;
+    }
+
+    .card-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    /* ── Record button ── */
+    #recordBtn {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      border: 3px solid var(--accent);
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 20px;
+      transition: transform .15s, box-shadow .15s, border-color .15s;
+      position: relative;
+    }
+
+    #recordBtn:hover {
+      transform: scale(1.07);
+      box-shadow: 0 0 24px rgba(108, 99, 255, .35);
+    }
+
+    #recordBtn.recording {
+      border-color: var(--red);
+      animation: pulse 1.2s infinite;
+    }
+
+    #recordBtn svg {
+      pointer-events: none;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, .45);
+      }
+
+      50% {
+        box-shadow: 0 0 0 14px rgba(239, 68, 68, 0);
+      }
+    }
+
+    #recordLabel {
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 28px;
+    }
+
+    /* ── Divider ── */
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin: 4px 0 24px;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── File upload ── */
+    .drop-area {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+
+    .drop-area:hover,
+    .drop-area.drag-over {
+      border-color: var(--accent);
+      background: rgba(108, 99, 255, .06);
+    }
+
+    .drop-area p {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 10px;
+    }
+
+    .drop-area strong {
+      color: var(--text);
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    /* ── Transcribe button ── */
+    #transcribeBtn {
+      display: block;
+      width: 100%;
+      margin-top: 22px;
+      padding: 14px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), #8b5cf6);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s, transform .15s;
+    }
+
+    #transcribeBtn:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    #transcribeBtn:not(:disabled):hover {
+      opacity: .9;
+      transform: translateY(-1px);
+    }
+
+    /* ── Status ── */
+    #status {
+      margin-top: 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-align: center;
+      min-height: 20px;
+    }
+
+    #status.error {
+      color: var(--red);
+    }
+
+    #status.success {
+      color: var(--green);
+    }
+
+    /* ── Results ── */
+    #resultCard {
+      display: none;
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      background: rgba(108, 99, 255, .18);
+      color: var(--accent2);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    #transcriptBox {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      font-size: 1rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin-bottom: 16px;
+    }
+
+    #copyBtn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: border-color .2s, color .2s;
+    }
+
+    #copyBtn:hover {
+      border-color: var(--accent);
+      color: var(--accent2);
+    }
+
+    /* Segments */
+    details {
+      margin-top: 16px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-size: 0.82rem;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    summary:hover {
+      color: var(--text);
+    }
+
+    .segment-list {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .segment {
+      display: flex;
+      gap: 10px;
+      font-size: 0.83rem;
+    }
+
+    .seg-time {
+      white-space: nowrap;
+      color: var(--muted);
+      min-width: 100px;
+    }
+
+    .seg-text {
+      color: var(--text);
+    }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, .25);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* Audio preview */
+    #audioPreview {
+      display: none;
+      width: 100%;
+      margin-top: 16px;
+      accent-color: var(--accent);
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>🎙️ Voice to Text</h1>
+    <p>Powered by faster-whisper &nbsp;·&nbsp; Runs on CPU</p>
+  </header>
+
+  <!-- Input card -->
+  <div class="card">
+    <div class="card-title">Record or Upload Audio</div>
+
+    <!-- Record -->
+    <button id="recordBtn" title="Click to record">
+      <svg id="micIcon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#6c63ff" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+        <line x1="12" y1="19" x2="12" y2="23" />
+        <line x1="8" y1="23" x2="16" y2="23" />
+      </svg>
+    </button>
+    <p id="recordLabel">Click mic to start recording</p>
+
+    <div class="divider">or upload a file</div>
+
+    <!-- Drop zone -->
+    <div class="drop-area" id="dropArea">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#6c63ff" stroke-width="1.5"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" y1="3" x2="12" y2="15" />
+      </svg>
+      <p><strong>Drag & drop</strong> or <strong>click to browse</strong></p>
+      <p>Supported: wav · mp3 · m4a · ogg · webm</p>
+      <input type="file" id="fileInput" accept="audio/*" />
+    </div>
+
+    <audio id="audioPreview" controls></audio>
+
+    <button id="transcribeBtn" disabled>Transcribe</button>
+    <p id="status"></p>
+  </div>
+
+  <!-- Result card -->
+  <div class="card" id="resultCard">
+    <div class="card-title">Transcription Result</div>
+
+    <div class="meta-row">
+      <span class="badge" id="langBadge">Language: —</span>
+      <span class="badge" id="confBadge">Confidence: —</span>
+    </div>
+
+    <div id="transcriptBox"></div>
+
+    <button id="copyBtn">📋 Copy text</button>
+
+    <details>
+      <summary>Show segments with timestamps</summary>
+      <div class="segment-list" id="segmentList"></div>
+    </details>
+  </div>
+
+  <script>
+    const API = 'http://localhost:8000';          // leave empty → same origin; set to 'http://localhost:8000' if serving separately
+    const ENDPOINT = `${API}/transcribe`;
+
+    let audioBlob = null;
+    let mediaRecorder = null;
+    let recording = false;
+    let chunks = [];
+
+    const recordBtn = document.getElementById('recordBtn');
+    const micIcon = document.getElementById('micIcon');
+    const recordLabel = document.getElementById('recordLabel');
+    const dropArea = document.getElementById('dropArea');
+    const fileInput = document.getElementById('fileInput');
+    const audioPreview = document.getElementById('audioPreview');
+    const transcribeBtn = document.getElementById('transcribeBtn');
+    const status = document.getElementById('status');
+    const resultCard = document.getElementById('resultCard');
+    const transcriptBox = document.getElementById('transcriptBox');
+    const langBadge = document.getElementById('langBadge');
+    const confBadge = document.getElementById('confBadge');
+    const segmentList = document.getElementById('segmentList');
+    const copyBtn = document.getElementById('copyBtn');
+
+    /* ── Audio helpers ── */
+    function setAudio(blob, filename = 'recording.webm') {
+      audioBlob = blob;
+      audioPreview.src = URL.createObjectURL(blob);
+      audioPreview.style.display = 'block';
+      transcribeBtn.disabled = false;
+      setStatus(`Ready: ${filename}`, '');
+    }
+
+    function setStatus(msg, type = '') {
+      status.textContent = msg;
+      status.className = type;
+    }
+
+    /* ── Microphone recording ── */
+    recordBtn.addEventListener('click', async () => {
+      if (!recording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          chunks = [];
+          mediaRecorder = new MediaRecorder(stream);
+          mediaRecorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+          mediaRecorder.onstop = () => {
+            stream.getTracks().forEach(t => t.stop());
+            const blob = new Blob(chunks, { type: 'audio/webm' });
+            setAudio(blob, 'recording.webm');
+          };
+          mediaRecorder.start();
+          recording = true;
+          recordBtn.classList.add('recording');
+          micIcon.setAttribute('stroke', '#ef4444');
+          recordLabel.textContent = 'Recording… click to stop';
+          setStatus('🔴 Recording in progress…', '');
+        } catch (err) {
+          setStatus('Microphone access denied.', 'error');
+        }
+      } else {
+        mediaRecorder.stop();
+        recording = false;
+        recordBtn.classList.remove('recording');
+        micIcon.setAttribute('stroke', '#6c63ff');
+        recordLabel.textContent = 'Click mic to start recording';
+      }
+    });
+
+    /* ── File upload ── */
+    dropArea.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) setAudio(fileInput.files[0], fileInput.files[0].name);
+    });
+
+    dropArea.addEventListener('dragover', e => { e.preventDefault(); dropArea.classList.add('drag-over'); });
+    dropArea.addEventListener('dragleave', () => dropArea.classList.remove('drag-over'));
+    dropArea.addEventListener('drop', e => {
+      e.preventDefault();
+      dropArea.classList.remove('drag-over');
+      const f = e.dataTransfer.files[0];
+      if (f) setAudio(f, f.name);
+    });
+
+    /* ── Transcribe ── */
+    transcribeBtn.addEventListener('click', async () => {
+      if (!audioBlob) return;
+
+      transcribeBtn.disabled = true;
+      transcribeBtn.innerHTML = '<span class="spinner"></span>Transcribing…';
+      resultCard.style.display = 'none';
+      setStatus('Sending audio to server…', '');
+
+      const form = new FormData();
+      form.append('file', audioBlob, audioBlob.name || 'audio.webm');
+
+      try {
+        const res = await fetch(ENDPOINT, { method: 'POST', body: form });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.detail || `HTTP ${res.status}`);
+        }
+
+        /* Render results */
+        transcriptBox.textContent = data.text;
+        langBadge.textContent = `Language: ${data.language.toUpperCase()}`;
+        confBadge.textContent = `Confidence: ${(data.confidence * 100).toFixed(1)}%`;
+
+        segmentList.innerHTML = '';
+        data.segments.forEach(s => {
+          const row = document.createElement('div');
+          row.className = 'segment';
+          row.innerHTML = `
+          <span class="seg-time">${fmt(s.start)} → ${fmt(s.end)}</span>
+          <span class="seg-text">${escHtml(s.text)}</span>`;
+          segmentList.appendChild(row);
+        });
+
+        resultCard.style.display = 'block';
+        resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setStatus('✅ Transcription complete!', 'success');
+
+      } catch (err) {
+        setStatus(`Error: ${err.message}`, 'error');
+      } finally {
+        transcribeBtn.disabled = false;
+        transcribeBtn.textContent = 'Transcribe';
+      }
+    });
+
+    /* ── Copy ── */
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(transcriptBox.textContent).then(() => {
+        copyBtn.textContent = '✅ Copied!';
+        setTimeout(() => copyBtn.textContent = '📋 Copy text', 1800);
+      });
+    });
+
+    /* ── Helpers ── */
+    function fmt(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = (sec % 60).toFixed(1).padStart(4, '0');
+      return `${m}:${s}`;
+    }
+    function escHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+  </script>
+</body>
+
+</html>
